@@ -3,31 +3,18 @@
 #include <pspctrl.h>
 #include <pspdisplay.h>
 
-#define MAP_WIDTH 21
-#define MAP_HEIGHT 13
+#include "worldgen.h"
 
 PSP_MODULE_INFO("DEPTHS", 0, 1, 0);
 PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER);
 
-static const char world[MAP_HEIGHT][MAP_WIDTH + 1] = {
-    "#####################",
-    "#.....T.............#",
-    "#..##...............#",
-    "#..##.....####......#",
-    "#.............T.....#",
-    "#.....=====.........#",
-    "#.....=====.........#",
-    "#..............##...#",
-    "#..T...........##...#",
-    "#.................T.#",
-    "#.......####........#",
-    "#...................#",
-    "#####################"
-};
-
+static WorldMap world;
 static int player_x = 2;
 static int player_y = 2;
 static unsigned int world_turn = 0;
+
+/* Fixed during this milestone: changing the seed creates another world. */
+#define WORLD_SEED 0xD3E7A5u
 
 static int exit_callback(int arg1, int arg2, void *common)
 {
@@ -61,15 +48,13 @@ static void try_move(int dx, int dy)
     int next_y = player_y + dy;
     char tile;
 
-    if (next_x < 0 || next_x >= MAP_WIDTH ||
-        next_y < 0 || next_y >= MAP_HEIGHT) {
+    if (next_x < 0 || next_x >= WORLD_WIDTH ||
+        next_y < 0 || next_y >= WORLD_HEIGHT)
         return;
-    }
 
-    tile = world[next_y][next_x];
-    if (tile == '#' || tile == 'T' || tile == '\0') {
+    tile = world.tiles[next_y][next_x];
+    if (tile == 'T' || tile == '~' || tile == 'H')
         return;
-    }
 
     player_x = next_x;
     player_y = next_y;
@@ -78,35 +63,26 @@ static void try_move(int dx, int dy)
 
 static void draw_world(void)
 {
-    int x;
-    int y;
+    int x, y;
 
+    pspDebugScreenClear();
     pspDebugScreenSetXY(0, 0);
     pspDebugScreenSetTextColor(0xFFFFFFFF);
-    pspDebugScreenPrintf("DEPTHS | FIRST TEST WORLD\n");
-    pspDebugScreenPrintf("Turn: %u   Position: %d, %d\n\n",
-        world_turn, player_x, player_y);
+    pspDebugScreenPrintf("DEPTHS | SEEDED WORLD GENERATOR\n");
+    pspDebugScreenPrintf("Seed: %08X  Turn: %u  Pos: %d,%d\n\n",
+        world.seed, world_turn, player_x, player_y);
 
-    for (y = 0; y < MAP_HEIGHT; y++) {
-        for (x = 0; x < MAP_WIDTH; x++) {
-            char tile = world[y][x];
-            if (x == player_x && y == player_y) {
-                pspDebugScreenPrintf("@");
-            } else if (tile == '#') {
-                pspDebugScreenPrintf("#");
-            } else if (tile == 'T') {
-                pspDebugScreenPrintf("T");
-            } else if (tile == '=') {
-                pspDebugScreenPrintf("=");
-            } else {
-                pspDebugScreenPrintf(".");
-            }
+    for (y = 0; y < WORLD_HEIGHT; ++y) {
+        for (x = 0; x < WORLD_WIDTH; ++x) {
+            char tile = world.tiles[y][x];
+            pspDebugScreenPrintf("%c",
+                (x == player_x && y == player_y) ? '@' : tile);
         }
         pspDebugScreenPrintf("\n");
     }
 
-    pspDebugScreenPrintf("\nD-pad: move   START: exit\n");
-    pspDebugScreenPrintf("@ You   # Wall   T Tree   = Road   . Grass\n");
+    pspDebugScreenPrintf("\nD-pad: move   HOME: system menu\n");
+    pspDebugScreenPrintf("@ You  T Forest  ~ River  , Bank  = Road  H Building  . Field\n");
 }
 
 int main(void)
@@ -118,6 +94,20 @@ int main(void)
     pspDebugScreenInit();
     sceCtrlSetSamplingCycle(0);
     sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
+
+    worldgen_generate(&world, WORLD_SEED);
+
+    /* Start on the map's north-west side; search for open ground if needed. */
+    while (world.tiles[player_y][player_x] == 'T' ||
+           world.tiles[player_y][player_x] == '~' ||
+           world.tiles[player_y][player_x] == 'H') {
+        player_x++;
+        if (player_x >= WORLD_WIDTH) {
+            player_x = 1;
+            player_y++;
+            if (player_y >= WORLD_HEIGHT) player_y = 1;
+        }
+    }
 
     for (;;) {
         unsigned int pressed;
