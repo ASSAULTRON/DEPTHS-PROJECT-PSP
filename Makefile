@@ -1,5 +1,5 @@
 TARGET = depths
-OBJS = src/main.o
+OBJS = src/main.o src/worldgen.o
 
 INCDIR =
 CFLAGS = -O2 -G0 -Wall -Wextra
