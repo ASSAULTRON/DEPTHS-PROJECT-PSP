@@ -1,0 +1,8 @@
+*.o
+*.elf
+*.prx
+*.PBP
+EBOOT.PBP
+*.map
+*.sym
+*.log
