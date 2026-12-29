@@ -181,6 +181,7 @@ static void reset_character(void)
 static void begin_world(void)
 {
     int x, y;
+    int found_start = 0;
     worldgen_generate(&world, selected_seed);
     player_x = 2;
     player_y = 2;
@@ -190,13 +191,14 @@ static void begin_world(void)
     if (world.tiles[player_y][player_x] == 'T' ||
         world.tiles[player_y][player_x] == '~' ||
         world.tiles[player_y][player_x] == 'H') {
-        for (y = 1; y < WORLD_HEIGHT - 1; ++y) {
+        for (y = 1; y < WORLD_HEIGHT - 1 && !found_start; ++y) {
             for (x = 1; x < WORLD_WIDTH - 1; ++x) {
                 char t = world.tiles[y][x];
                 if (t != 'T' && t != '~' && t != 'H') {
                     player_x = x;
                     player_y = y;
-                    return;
+                    found_start = 1;
+                    break;
                 }
             }
         }
